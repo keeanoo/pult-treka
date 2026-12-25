@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Голоса — пульт трека</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<style>
+#scroll{margin:0 18px;border:1px solid var(--line);border-radius:8px;overflow-x:auto;overflow-y:hidden;position:relative;background:#101216}
+#inner{position:relative}
+#bg{position:sticky;left:0;display:block;cursor:pointer}
+#lanes{position:absolute;left:0;top:0;pointer-events:none}
+#head{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;z-index:4}
+.clip{position:absolute;height:54px;border-radius:6px;pointer-events:auto;cursor:grab;overflow:hidden;border:1px solid #0008;touch-action:none;user-select:none}
+.clip canvas{position:absolute;left:0;top:0;height:100%;pointer-events:none}
+.clip .lab{position:absolute;top:2px;white-space:nowrap;font-size:14px;font-weight:600;color:#fff;text-shadow:0 0 4px #000,0 0 2px #000;pointer-events:none}
+.clip .dim{position:absolute;top:0;bottom:0;background:#101216d9;pointer-events:none}
+.clip .h{position:absolute;top:0;bottom:0;width:14px;cursor:ew-resize;z-index:2}
+.clip .hr{margin-left:-14px}
+.clip .h::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#fff;border-radius:2px}
+.clip .hr::after{left:10px}
+.clip.sel{outline:2px solid #fff;z-index:3}
+.clip.off canvas,.clip.off .lab{opacity:.3}
+.w-vanya{background:#6b5226}.w-far{background:#3d4a5c}.w-witch{background:#5a3a6e}
+#selPanel{margin:12px 18px;display:grid;grid-template-columns:minmax(260px,1fr) minmax(260px,1fr);gap:14px}
+#selPanel textarea{width:100%;min-height:64px;resize:vertical}
+#selPanel .row{display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap}
+#selName{font-size:19px;font-weight:600;margin:0}
+#selWhere{color:var(--dim);margin:2px 0 8px}
+#state{color:var(--dim);min-width:170px}
+a.back{color:var(--acc);text-decoration:none;margin-right:6px}
+.lanename{position:sticky;left:6px;font-size:13px;color:var(--dim);pointer-events:none}
+#snap{background:#252933;color:#e8e4da;border:1px solid #3a3f4b;border-radius:6px;padding:5px 6px;font:inherit}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="/">← Пульт</a>
+  <h1>Голоса</h1>
+  <button id="toStart" title="В начало (Home)">⏮</button>
+  <button id="play" class="big" title="Пробел">Играть</button>
+  <div id="clock"><b id="time">0:00</b><span id="bar"></span></div>
+  <label class="vol" title="Какими шагами двигается кусок. С Alt кусок всегда идёт свободно">Шаг <select id="snap"><option value="0.5">полдоли</option><option value="0.25">четверть доли</option><option value="0.125">восьмая доли</option><option value="0">свободно</option></select></label>
+  <button id="zoomOut" title="Мельче (клавиша −, Ctrl+колесо)">−</button><button id="zoomIn" title="Крупнее (клавиша +, Ctrl+колесо)">+</button><button id="zoomSel" title="Выбранный кусок во всю ширину (F)">Крупно кусок</button>
+  <span class="grow"></span>
+  <span id="state"></span>
+  <button id="undo" title="Ctrl+Z">Отменить</button>
+  <button id="reset">Вернуть как было</button>
+  <button id="build" title="Собирает трек с этой раскладкой. После этого её слышно и видно в общем виде.">Собрать трек</button>
+  <label class="vol" title="Громкость">🔈 <input id="vol" aria-label="Громкость" type="range" min="0" max="1" step="0.01" value="0.9"></label>
+</header>
+<div id="banner" hidden></div>
+
+<div id="scroll"><div id="inner"><canvas id="bg"></canvas><div id="lanes"></div><div id="head"></div></div></div>
+<p class="hint" style="margin:6px 18px">Кусок тянется за середину, с зажатым Ctrl тянется его копия. Белые края обрезают кусок, а если тянуть их наружу, открывают запись до и после него (до 4 секунд). С зажатым Shift двигается запись внутри куска, а сам кусок стоит на месте. Щелчок по ленте перематывает, колесо листает. Масштаб: Ctrl с колесом или клавиши + и −, «Крупно кусок» (F) растягивает выбранный кусок на всю ленту. Всё сохраняется само, новую версию трека по этой раскладке соберёт Claude.</p>
+
+<section id="selPanel">
+  <div class="panel">
+    <p id="selName">Выберите кусок</p>
+    <p id="selWhere"></p>
+    <div class="row">
+      <button id="hear" title="Enter">Слушать кусок</button>
+      <button id="copy" title="Ctrl+D">Копия</button>
+      <button id="mute" title="Delete">Убрать</button>
+    </div>
+    <div class="row"><label for="gain" title="Стрелки ↑ ↓">Громкость куска (↑ ↓)</label><input id="gain" type="range" min="0" max="2" step="0.05" value="1"><span id="gainVal"></span></div>
+    <p class="hint">Стрелки ← → двигают кусок на шаг, с Shift на сотую секунды. Ctrl со стрелками подрезает начало на сотую, Ctrl+Shift — конец.</p>
+  </div>
+  <div class="panel">
+    <label for="note">Что сделать с этим куском</label>
+    <textarea id="note" placeholder="например: спеть ведьминым голосом, увести в эхо, растянуть последний слог"></textarea>
+    <p class="hint">Эхо и хвосты в этом экране не слышны: они появятся в собранной версии.</p>
+  </div>
+</section>
+<div id="toast" role="status" hidden></div>
+<script src="vox.js"></script>
+</body>
+</html>
